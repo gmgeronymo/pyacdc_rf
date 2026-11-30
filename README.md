@@ -47,11 +47,28 @@ pip install -r requirements-bme280.txt
 
 ## Uso rápido
 
+Os scripts usam variáveis de ambiente ou um arquivo `.env` (veja
+`.env.example`). Copie e ajuste:
+
+```bash
+cp .env.example .env
+```
+
 ### Backend (Raspberry Pi)
+
+No Raspberry Pi (máquina conectada aos instrumentos):
+
+```bash
+./start_backend.sh
+```
+
+Equivalente a:
 
 ```bash
 python3 pyacdc.py --mode backend --host 0.0.0.0 --port 8000
 ```
+
+O backend fica disponível em `http://IP_DO_RPI:8000`.
 
 ### TUI (qualquer PC na rede)
 
@@ -62,10 +79,17 @@ python3 pyacdc.py --mode tui --server http://IP_DO_RPI:8000
 ### Web (qualquer PC na rede)
 
 ```bash
-python3 pyacdc.py --mode web --host 0.0.0.0 --port 8080 --server http://IP_DO_RPI:8000
+./start_web.sh
 ```
 
-Abra `http://IP_DO_PC2:8080` no navegador.
+O servidor e o token vêm de `PYACDC_SERVER` e `PYACDC_TOKEN` (no `.env` ou no
+ambiente). Equivalente a:
+
+```bash
+python3 pyacdc.py --mode web --host 0.0.0.0 --port 9090 --server http://IP_DO_RPI:8000 --token SEU_TOKEN_AQUI
+```
+
+Abra `http://IP_DO_PC2:9090` no navegador.
 
 ## Configuração
 
@@ -79,11 +103,43 @@ Arquivo `config.ini` com seções:
 - `[TVC]` — dados dos conversores térmicos
 - `[Security]` — token de autenticação
 
-### Geração de token
+### Geração e uso do token
 
-```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-```
+O token protege a API REST do backend. Se ficar vazio, a autenticação fica
+desabilitada.
+
+1. Gere um token aleatório:
+
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+   Alternativa com OpenSSL:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+2. No Raspberry Pi, coloque o valor gerado em `config.ini`, na seção
+   `[Security]`:
+
+   ```ini
+   [Security]
+   token = SEU_TOKEN_AQUI
+   ```
+
+3. Reinicie o backend (`./start_backend.sh`). Ele passa a exigir o header
+   `X-Auth-Token` em todas as requisições.
+
+4. Nos frontends, informe o **mesmo** token:
+
+   - Web: defina `PYACDC_TOKEN` (e `PYACDC_SERVER`) no `.env` ou no
+     ambiente antes de rodar `./start_web.sh`.
+   - TUI: `python3 pyacdc.py --mode tui --server http://IP_DO_RPI:8000 --token SEU_TOKEN_AQUI`
+
+Mesmo usando os scripts `start_backend.sh` / `start_web.sh`, o token precisa
+estar igual nos dois lados. Se aparecer erro de autenticação, confira o
+`[Security]/token` do `config.ini` do backend e o `PYACDC_TOKEN` do frontend.
 
 ## Documentação detalhada
 
